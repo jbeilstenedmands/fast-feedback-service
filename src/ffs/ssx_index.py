@@ -11,6 +11,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+import tabulate
 
 import gemmi
 import h5py
@@ -108,7 +109,7 @@ class GPUIndexer:
     def s0(self):
         return self._s0
 
-    def index(self, xyzobs_px: np.array) -> IndexingResult:
+    def index(self, xyzobs_px: np.array, space_group: str = "P1") -> IndexingResult:
         n_initial = int(xyzobs_px.size / 3)
         if xyzobs_px.size < (self.min_spots * 3):
             indexing_result = IndexingResult(
@@ -163,8 +164,9 @@ class GPUIndexer:
                 xyzobs_px,
                 self.s0,
                 self.panel,
+                space_group,
                 self.min_n_indexed,
-                self.outlier_algorithm,
+                self.outlier_algorithm
             )
             if not ssx_index_result:
                 indexing_result = IndexingResult(
@@ -172,27 +174,94 @@ class GPUIndexer:
                     n_unindexed=n_initial,
                 )
                 return indexing_result
-            n_indexed = len(ssx_index_result.delpsi)
-
-            n_unindexed = n_initial - n_indexed
-            indexing_result = IndexingResult(
-                lattices=[
-                    IndexedLatticeResult(
-                        unit_cell=tuple(ssx_index_result.cell_parameters),
-                        space_group="P1",
-                        n_indexed=n_indexed,
-                        A_matrix=ssx_index_result.A_matrix.flatten(),
-                        miller_indices=ssx_index_result.miller_indices,
-                        xyzobs_px=ssx_index_result.xyzobs_px,
-                        xyzcal_px=ssx_index_result.xyzcal_px,
-                        s1=ssx_index_result.s1,
-                        delpsi=ssx_index_result.delpsi,
-                        rmsds=ssx_index_result.rmsds,
-                        selection_for_input=ssx_index_result.selection_for_input,
+            else:
+                # index again
+                selection_indices = np.array(list(range(0,n_initial)))
+                sel = np.array(ssx_index_result.selection_for_input)
+                selection_indices = selection_indices[sel]
+                rlp = np.array(rlp_, dtype="float32").reshape(-1, 3)
+                sel_rlp = rlp[sel]
+                sel_rlp = sel_rlp.transpose().copy()
+                sel_xyzobs_px =  np.array(np.array(xyzobs_px, dtype="float32").reshape(-1, 3
+                    )[sel].flatten())
+                output_cells, scores = self._indexer.run(
+                    sel_rlp,
+                    self.cell,
+                    dist1=0.3,
+                    dist3=0.15,
+                    num_halfsphere_points=32768,
+                    max_dist=0.00075,
+                    min_spots=max(6, self.min_spots - 2),  # dials default
+                    n_output_cells=32,
+                    method="ifssr",
+                    triml=0.001,
+                    trimh=0.3,
+                    delta=0.1,
+                )
+                cell_indices = self._indexer.crystals(
+                    output_cells,
+                    sel_rlp,
+                    scores,
+                    threshold=0.00075,
+                    min_spots=max(6, self.min_spots - 2),  # dials default
+                    method="ifssr",
+                )
+                if cell_indices is None:
+                    indexing_result = IndexingResult(
+                        lattices=[],
+                        n_unindexed=n_initial,
                     )
-                ],
-                n_unindexed=n_unindexed,
-            )
+                else:
+                    cells = np.array([], dtype="float64")
+                    for index in cell_indices:
+                        j = 3 * index
+                        real_a = output_cells[:, j]
+                        real_b = output_cells[:, j + 1]
+                        real_c = output_cells[:, j + 2]
+                        cells = np.concatenate((cells, real_a, real_b, real_c), axis=None)
+
+                    ## Need to be careful with selecting again.
+                    ssx_index_result = ffs.index.index_from_ssx_cells(
+                        cells,
+                        sel_rlp,
+                        sel_xyzobs_px,
+                        self.s0,
+                        self.panel,
+                        space_group,
+                        self.min_n_indexed,
+                        self.outlier_algorithm
+                    )
+                    if not ssx_index_result:
+                        indexing_result = IndexingResult(
+                            lattices=[],
+                            n_unindexed=n_initial,
+                        )
+                        return indexing_result
+                    n_indexed = len(ssx_index_result.delpsi)
+
+                    n_unindexed = n_initial - n_indexed
+                    final_selection_indices = selection_indices[ssx_index_result.selection_for_input]
+                    final_selection_for_input = np.full(n_initial, False)
+                    for i in final_selection_indices:
+                        final_selection_for_input[i] = True
+                    indexing_result = IndexingResult(
+                        lattices=[
+                            IndexedLatticeResult(
+                                unit_cell=tuple(ssx_index_result.cell_parameters),
+                                space_group="P1",
+                                n_indexed=n_indexed,
+                                A_matrix=ssx_index_result.A_matrix.flatten(),
+                                miller_indices=ssx_index_result.miller_indices,
+                                xyzobs_px=ssx_index_result.xyzobs_px,
+                                xyzcal_px=ssx_index_result.xyzcal_px,
+                                s1=ssx_index_result.s1,
+                                delpsi=ssx_index_result.delpsi,
+                                rmsds=ssx_index_result.rmsds,
+                                selection_for_input=final_selection_for_input,
+                            )
+                        ],
+                        n_unindexed=n_unindexed,
+                    )
         return indexing_result
 
 
@@ -320,6 +389,9 @@ def run(args=None):
         help="Unit cell parameters: a b c alpha beta gamma",
     )
     parser.add_argument(
+        "-sg", "--space-group", type=str, default="P1", help="Space group symmetry to apply to the lattice."
+    )
+    parser.add_argument(
         "--min-spots", type=int, default=10, help="Only attempt indexing on"
     )
     parser.add_argument(
@@ -343,6 +415,7 @@ def run(args=None):
     )
 
     parsed = parser.parse_args(args)
+    space_group = parsed.space_group
     min_spots = parsed.min_spots
     min_n_indexed = parsed.min_n_indexed
     outlier_algorithm = {
@@ -492,7 +565,7 @@ def run(args=None):
             continue
         n_considered += 1
         xyz_data = data_arrays.xyz.flatten()
-        result = indexer.index(xyz_data)
+        result = indexer.index(xyz_data, space_group)
         if result.lattices:
             n_indexed_images += 1
             lattice = result.lattices[0]
@@ -515,10 +588,7 @@ def run(args=None):
             print(f"No indexing solution for image {data_arrays.id_value + 1}")
 
     t2 = time.time()
-    print(
-        f"Indexing attempted on {n_considered}/{n_total} non-empty images with >= {min_spots} spots"
-    )
-    print(f"Indexed {n_indexed_images}/{n_total} non-empty images in {t2 - t1:.3f}s")
+    
 
     # ideally would generate an indexed.expt type file...
     # ok say we have in imported.expt, need to add crystals to indexed images
@@ -542,6 +612,23 @@ def run(args=None):
     if output_summary:
         with open("results_summary.json", "w") as f:
             json.dump(results_summary, f, indent=2)
+        rows = []
+        header = ["Image", "N-strong", "N-indexed", "RMSD_X", "RMSD_Y", "RMSD_dPsi"]
+        for i, v in results_summary.items():
+            data = v[0]
+            row = [f"{i}", f"{data['n_strong']}"]
+            if "RMSD_X" in data:
+                row.extend([f"{data['n_indexed']}", f"{data['RMSD_X']:.3f}", f"{data['RMSD_Y']:.3f}", f"{data['RMSD_dPsi']:.5f}"])
+                rows.append(row)
+            #else:
+            #    row.extend([str(0), "-"])
+            #rows.append(row)
+        print(tabulate.tabulate(rows, headers=header))
+
+    print(
+        f"Indexing attempted on {n_considered}/{n_total} non-empty images with >= {min_spots} spots"
+    )
+    print(f"Indexed {n_indexed_images}/{n_total} non-empty images in {t2 - t1:.3f}s")
 
     # output in standard dials format so that can be understood by dials.
     if not output_aggregator.ids_output:

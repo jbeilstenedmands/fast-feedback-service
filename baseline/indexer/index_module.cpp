@@ -134,8 +134,10 @@ std::optional<IndexingResult> index_from_ssx_cells(
   std::vector<double> xyzobs_px_data,
   Eigen::Vector3d s0,
   Panel panel,
+  std::string space_group,
   int min_n_indexed,
-  OutlierAlgorithm outlier_algorithm = OutlierAlgorithm::SauterPoon) {
+  OutlierAlgorithm outlier_algorithm = OutlierAlgorithm::SauterPoon
+  ) {
     // Convert the raw input data arrays to spans
     mdspan_type<double> xyzobs_px =
       mdspan_type<double>(xyzobs_px_data.data(), xyzobs_px_data.size() / 3, 3);
@@ -155,8 +157,11 @@ std::optional<IndexingResult> index_from_ssx_cells(
         Vector3d c = {crystal_vectors[start + 6],
                       crystal_vectors[start + 7],
                       crystal_vectors[start + 8]};
-        Crystal crystal(a, b, c, *gemmi::find_spacegroup_by_name("P1"));
+        Crystal crystal(a, b, c, *gemmi::find_spacegroup_by_name(space_group));
         crystals.push_back(crystal);
+        //Crystal constrained = crystal.apply_lattice_constraints();
+
+        //crystals.push_back(constrained);
     }
 
     // Choose the best crystal based on number of indexed.
@@ -357,6 +362,7 @@ NB_MODULE(index, m) {
           nb::arg("xyzobs_px"),
           nb::arg("s0"),
           nb::arg("panel"),
+          nb::arg("space_group"),
           nb::arg("min_n_indexed"),
           nb::arg("outlier_algorithm") = OutlierAlgorithm::SauterPoon,
           "Assign miller indices to the best crystal, predict reflections and "
