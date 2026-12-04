@@ -31,7 +31,7 @@ class Target {
     std::vector<double> residuals(std::vector<double> x);
     int nref() const;
     int nparams() const;
-    CellParameterisation cell_parameterisation() const;
+    CellParameterisation& cell_parameterisation();
     OrientationParameterisation orientation_parameterisation() const;
     DetectorParameterisation detector_parameterisation() const;
     BeamParameterisation beam_parameterisation() const;
@@ -87,7 +87,7 @@ std::vector<double> Target::rmsds() const {
     return rmsds_;
 }
 
-CellParameterisation Target::cell_parameterisation() const {
+CellParameterisation& Target::cell_parameterisation() {
     return cellparam;
 }
 

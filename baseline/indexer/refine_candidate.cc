@@ -17,6 +17,8 @@
 struct RefineFunctor {
     Target &target;
 
+    explicit RefineFunctor(Target& t) : target(t) {}
+
     int operator()(const Eigen::VectorXd &x, Eigen::VectorXd &fvec) {
         // x has dimensions of the number of parameters (i.e. nx1)
         // fvec has dimensions of the number of observations i.e. mx1)
@@ -64,7 +66,7 @@ double refine_indexing_candidate(Crystal &crystal,
     std::vector<double> beamparams = beam_param.get_params();
     OrientationParameterisation u_param = target.orientation_parameterisation();
     std::vector<double> uparams = u_param.get_params();
-    CellParameterisation cell_param = target.cell_parameterisation();
+    CellParameterisation& cell_param = target.cell_parameterisation();
     std::vector<double> cellparams = cell_param.get_params();
     DetectorParameterisation d_param = target.detector_parameterisation();
     std::vector<double> dparams = d_param.get_params();

@@ -303,7 +303,7 @@ std::optional<IndexingResult> index_from_ssx_cells(
     std::vector<double> delpsi_vec(delpsi.data_handle(),
                                    delpsi.data_handle() + delpsi.size());
 
-    return IndexingResult(cells[max_index],
+    return IndexingResult{cells[max_index],
                           A,
                           std::move(miller_index_vec),
                           std::move(xyzobs_px_vec),
@@ -311,7 +311,7 @@ std::optional<IndexingResult> index_from_ssx_cells(
                           std::move(s1_vec),
                           std::move(delpsi_vec),
                           rmsds,
-                          std::move(boolean_selection));
+                          std::move(boolean_selection)};
 }
 
 NB_MODULE(index, m) {
