@@ -9,7 +9,8 @@ class MaximumLikelihoodTarget {
     using ReflectionList = std::vector<ReflectionLikelihood>;
 
     MaximumLikelihoodTarget(const Simple6MosaicityParameterisation &model,
-                            const Eigen::Matrix3d &A,
+                            const OrientationParameterisation &Uparam,
+                            const CellParameterisation& Bparam,
                             const Eigen::Vector3d &s0,
                             const std::vector<Eigen::Vector3d> &xyzobs_px,
                             const std::vector<Eigen::Vector3d> &covariances,
@@ -19,7 +20,8 @@ class MaximumLikelihoodTarget {
                             const Panel &panel);
 
     MaximumLikelihoodTarget(const Simple6MosaicityParameterisation &model,
-                            const Eigen::Matrix3d &A,
+                            const OrientationParameterisation &Uparam,
+                            const CellParameterisation& Bparam,
                             const Eigen::Vector3d &s0,
                             const std::vector<Eigen::Vector3d> &sp_list,
                             const std::vector<Eigen::Vector3d> &covariances,
@@ -41,11 +43,21 @@ class MaximumLikelihoodTarget {
         return data_;
     }
 
+    void set_mosaicity_fixed(bool value){ fix_mosaicity = value;}
+    void set_crystal_fixed(bool value){ fix_crystal = value;}
+    bool is_mosaicity_fixed(){return fix_mosaicity;}
+    bool is_crystal_fixed(){return fix_crystal;}
+
   private:
     const Simple6MosaicityParameterisation &model_;
+    const OrientationParameterisation& Uparam_;
+    const CellParameterisation& Bparam_;
 
     ReflectionList data_;
 
     static std::vector<double> damp_outlier_intensity_weights(
       const std::vector<double> &values);
+
+    bool fix_mosaicity = false;
+    bool fix_crystal = true;
 };

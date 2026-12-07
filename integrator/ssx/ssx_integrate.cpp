@@ -113,6 +113,10 @@ std::optional<Simple6MosaicityParameterisation> refine_mosaicity(
         logger.info("Mosaicity refinement failed: {}", e.what());
         return {};
     }
+
+    // Now do cell refinement
+    
+
     return model;
 }
 

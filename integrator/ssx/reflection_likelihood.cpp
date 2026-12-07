@@ -52,13 +52,36 @@ DerivativeMatrices compute_dS(const Simple6MosaicityParameterisation &model,
     return rotate_mat3_double(R, model.first_derivatives());
 }
 
+DerivativeMatrices compute_dmu(const OrientationParameterisation &Uparam,
+                               const CellParameterisation& Bparam,
+                               const Eigen::Matrix3d &R,
+                               const Vector3d& h) {
+    // calc derivs?
+    Matrix3d& B = Bparam.get_state();
+    Matrix3d& U = Uparam.get_state();
+    dB_dp = Bparam.get_dS_dp();
+    dU_dp = Uparam.get_dS_dp();
+    std::vector<Eigen::Vector3d> dr_dp(9); // 3 U params, 6 B params (P1 case)
+    dr_dp[0] = dU_dp[0] * B * h;
+    dr_dp[1] = dU_dp[1] * B * h;
+    dr_dp[2] = dU_dp[2] * B * h;
+    dr_dp[3] = U * dB_dp[0] * h;
+    dr_dp[4] = U * dB_dp[1] * h;
+    dr_dp[5] = U * dB_dp[2] * h;
+    dr_dp[6] = U * dB_dp[3] * h;
+    dr_dp[7] = U * dB_dp[4] * h;
+    dr_dp[8] = U * dB_dp[5] * h;
+    return rotate_vec3_double(R, dr_dp);
+}
+
 }  // namespace
 
 ConditionalDistribution::ConditionalDistribution(double norm_s0,
                                                  const Vector3d &mu,
+                                                 const Vector3d &dmu,
                                                  const Matrix3d &S,
                                                  const DerivativeMatrices &dS)
-    : mu_(mu), S_(S), dS_(dS) {
+    : mu_(mu), dmu_(dmu), S_(S), dS_(dS) {
     Matrix2d S11 = S.block<2, 2>(0, 0);
     Eigen::Vector2d S12 = S.block<2, 1>(0, 2);
     Eigen::RowVector2d S21 = S.block<1, 2>(2, 0);
@@ -102,17 +125,25 @@ const MuDerivativeVectors &ConditionalDistribution::first_derivatives_of_mean() 
 
 ReflectionLikelihood::ReflectionLikelihood(
   const Simple6MosaicityParameterisation &model,
-  const Eigen::Matrix3d &A,
+  const OrientationParameterisation &Uparam,
+  const CellParameterisation &Bparam,
+  Eigen::Matrix3d A,
   const Eigen::Vector3d &s0,
   const Eigen::Vector3d &sp,
   const Eigen::Vector3i &h,
   double ctot,
   const Eigen::Vector2d &mobs,
-  const Eigen::Matrix2d &sobs)
+  const Eigen::Matrix2d &sobs,
+  bool is_m_fixed=false,
+  bool is_c_fixed=true)
     : model_(model),
+      Uparam_(Uparam),
+      Bparam_(Bparam),
+      A_(A),
+      h_(h.cast<double>());
       s0_(s0),
       sp_(sp),
-      r_(A * h.cast<double>()),
+      r_(A_ * h_),
       norm_s0_(s0.norm()),
       ctot_(ctot),
       sobs_(sobs),
@@ -121,7 +152,10 @@ ReflectionLikelihood::ReflectionLikelihood(
       mu_(R_ * (s0_ + r_)),
       S_(compute_S(model_, R_)),
       dS_(compute_dS(model_, R_)),
-      conditional_(norm_s0_, mu_, S_, dS_) {}
+      dmu_(compute_dmu(Uparam_, Bparam_, R_, h_)),
+      conditional_(norm_s0_, mu_, S_, dS_),
+      is_m_fixed(is_m_fixed),
+      is_c_fixed(is_c_fixed) {}
 
 const ConditionalDistribution &ReflectionLikelihood::conditional() const {
     return conditional_;
@@ -133,8 +167,16 @@ const Vector2d &ReflectionLikelihood::mobs() const {
 void ReflectionLikelihood::update() {
     // s2 unchanged as r unchanged
     // mu unchanged, so no dmu term.
-    S_ = compute_S(model_, R_);
-    dS_ = compute_dS(model_, R_);
+    if (!is_c_fixed){
+        A_ = Uparam_.get_state() * Bparam_.get_state();
+        r_ = A_ * h_;
+        dmu_ = compute_dmu(Uparam_, Bparam_, R_, h_)
+    }
+    if (!is_m_fixed){
+        S_ = compute_S(model_, R_);
+        dS_ = compute_dS(model_, R_);
+    }
+    
     // make a new conditional distribution with updated values.
     conditional_ = ConditionalDistribution(norm_s0_, mu_, S_, dS_);
 }

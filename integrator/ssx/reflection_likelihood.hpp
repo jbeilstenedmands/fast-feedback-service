@@ -42,6 +42,7 @@ class ConditionalDistribution {
 
   private:
     Vector3d mu_;
+    Vector3d dmu_;
     Matrix3d S_;
     DerivativeMatrices dS_;
 
@@ -57,13 +58,17 @@ class ConditionalDistribution {
 class ReflectionLikelihood {
   public:
     ReflectionLikelihood(const Simple6MosaicityParameterisation &model,
+                         const OrientationParameterisation &Uparam,
+                         const CellParameterisation &Bparam,
                          const Matrix3d &A,
                          const Vector3d &s0,
                          const Vector3d &sp,
                          const Eigen::Vector3i &h,
                          double ctot,
                          const Vector2d &mobs,
-                         const Matrix2d &sobs);
+                         const Matrix2d &sobs,
+                         bool is_m_fixed,
+                         bool is_c_fixed);
 
     void update();
 
@@ -78,8 +83,13 @@ class ReflectionLikelihood {
     const Vector2d &mobs() const;
 
   private:
-    const Simple6MosaicityParameterisation &model_;
+    // 3 models are shared across reflections for an image
+    const Simple6MosaicityParameterisation &model_; 
+    const OrientationParameterisation &Uparam_;
+    const CellParameterisation &Bparam_;
 
+    Matrix3d A_;
+    Vector3d h_;
     Vector3d s0_;
     Vector3d sp_;
     Vector3d r_;
@@ -96,6 +106,10 @@ class ReflectionLikelihood {
     Matrix3d S_;
 
     DerivativeMatrices dS_;
+    std::vector<Vector3d> dmu_;
 
     ConditionalDistribution conditional_;
+
+    bool is_m_fixed;
+    bool is_c_fixed;
 };
