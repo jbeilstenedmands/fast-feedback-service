@@ -18,6 +18,7 @@
 #include "../mosaicity_parameterisation.hpp"
 #include "../reflection_likelihood.hpp"
 #include "../ssx_integrate.hpp"
+#include "../model.hpp"
 #include "integrator/sigma_estimation.hpp"
 
 using Matrix3d = Eigen::Matrix3d;
@@ -55,14 +56,27 @@ TEST(SSXIntegrator, target_calculations) {
                               {-0.25182638, 0.02916701, -1.59311925}});
 
     // Compare LL values to equivalent calculations from dials.
-    ParameterVector params({1e-3, 2e-3, 3e-3, 4e-3, 5e-3, 6e-3});
-    Simple6MosaicityParameterisation model(params);
+    ParameterVector params(6);
+    params[0] = 1e-3;
+    params[1] = 2e-3;
+    params[2] = 3e-3;
+    params[3] = 4e-3;
+    params[4] = 5e-3;
+    params[5] = 6e-3;
+    Simple6MosaicityParameterisation Mmodel(params);
+    SSXCrystalModel model(crystal, Mmodel);
     MaximumLikelihoodTarget target(
-      model, A, s0, sp, covariances, intensities, miller_indices, mobs);
+      model, s0, sp, covariances, intensities, miller_indices, mobs);
     double ll = target.log_likelihood();
     std::cout << ll << std::endl;
     EXPECT_NEAR(ll, 5891.998590653, 1e-3);
-    ParameterVector params2({2e-3, 3e-3, 4e-3, 5e-3, 6e-3, 7e-3});
+    ParameterVector params2(6);
+    params2[0] = 2e-3;
+    params2[1] = 3e-3;
+    params2[2] = 4e-3;
+    params2[3] = 5e-3;
+    params2[4] = 6e-3;
+    params2[5] = 7e-3;
     model.set_parameters(params2);
     target.update();
     double ll2 = target.log_likelihood();

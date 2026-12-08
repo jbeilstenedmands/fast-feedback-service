@@ -39,16 +39,14 @@ static Eigen::Matrix2d covariance_matrix_from_data(const Eigen::Vector3d &c) {
 }
 
 MaximumLikelihoodTarget::MaximumLikelihoodTarget(
-  const Simple6MosaicityParameterisation &model,
-  const OrientationParameterisation &Uparam,
-  const CellParameterisation& Bparam,
+  SSXCrystalModel &model,
   const Eigen::Vector3d &s0,
   const std::vector<Eigen::Vector3d> &sp_list,
   const std::vector<Eigen::Vector3d> &covariances,
   const std::vector<double> &intensities,
   const std::vector<Eigen::Vector3i> &miller_indices,
   const std::vector<Eigen::Vector2d> &mobs)
-    : model_(model), Uparam_(Uparam), Bparam_(Bparam) {
+    : model_(model) {
     const std::size_t n = miller_indices.size();
 
     if (n == 0) {
@@ -63,7 +61,7 @@ MaximumLikelihoodTarget::MaximumLikelihoodTarget(
 
     data_.reserve(n);
 
-    Matrix3d A = Uparam_.get_state() * Bparam_.get_state();
+    Matrix3d A = model_.Uparam().get_state() * model_.Bparam().get_state();
 
     std::vector<double> damped_intensities =
       damp_outlier_intensity_weights(intensities);
@@ -71,8 +69,7 @@ MaximumLikelihoodTarget::MaximumLikelihoodTarget(
     for (std::size_t i = 0; i < n; ++i) {
         Eigen::Matrix2d sobs = covariance_matrix_from_data(covariances[i]);
         data_.emplace_back(model_,
-                           Uparam_,
-                           Bparam_,
+                           A,
                            s0,
                            sp_list[i],
                            miller_indices[i],
@@ -83,9 +80,7 @@ MaximumLikelihoodTarget::MaximumLikelihoodTarget(
 }
 
 MaximumLikelihoodTarget::MaximumLikelihoodTarget(
-  const Simple6MosaicityParameterisation &model,
-  const OrientationParameterisation &Uparam,
-  const CellParameterisation &Bparam,
+  SSXCrystalModel &model,
   const Eigen::Vector3d &s0,
   const std::vector<Eigen::Vector3d> &xyzobs_px,
   const std::vector<Eigen::Vector3d> &covariances,
@@ -93,7 +88,7 @@ MaximumLikelihoodTarget::MaximumLikelihoodTarget(
   const std::vector<Eigen::Vector3i> &miller_indices,
   const std::vector<Eigen::Vector2d> &mobs,
   const Panel &panel)
-    : model_(model), Uparam_(Uparam), Bparam_(Bparam) {
+    : model_(model) {
     const std::size_t n = miller_indices.size();
 
     if (n == 0) {
@@ -113,7 +108,7 @@ MaximumLikelihoodTarget::MaximumLikelihoodTarget(
     std::vector<double> damped_intensities =
       damp_outlier_intensity_weights(intensities);
 
-    Matrix3d A = Uparam_.get_state() * Bparam_.get_state();
+    Matrix3d A = model_.Uparam().get_state() * model_.Bparam().get_state();
 
     for (std::size_t i = 0; i < n; ++i) {
         auto [xomm, yomm] = panel.px_to_mm(xyzobs_px[i][0], xyzobs_px[i][1]);
@@ -123,7 +118,7 @@ MaximumLikelihoodTarget::MaximumLikelihoodTarget(
 
         Eigen::Matrix2d sobs = covariance_matrix_from_data(covariances[i]);
         data_.emplace_back(
-          model_, Uparam_, Bparam_, A, s0, sp, miller_indices[i], damped_intensities[i], mobs[i], sobs);
+          model_, A, s0, sp, miller_indices[i], damped_intensities[i], mobs[i], sobs);
     }
 }
 

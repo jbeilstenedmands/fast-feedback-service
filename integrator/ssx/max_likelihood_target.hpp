@@ -3,14 +3,13 @@
 #include <dx2/detector.hpp>
 
 #include "reflection_likelihood.hpp"
+#include "model.hpp"
 
 class MaximumLikelihoodTarget {
   public:
     using ReflectionList = std::vector<ReflectionLikelihood>;
 
-    MaximumLikelihoodTarget(const Simple6MosaicityParameterisation &model,
-                            const OrientationParameterisation &Uparam,
-                            const CellParameterisation& Bparam,
+    MaximumLikelihoodTarget(SSXCrystalModel &model,
                             const Eigen::Vector3d &s0,
                             const std::vector<Eigen::Vector3d> &xyzobs_px,
                             const std::vector<Eigen::Vector3d> &covariances,
@@ -19,9 +18,7 @@ class MaximumLikelihoodTarget {
                             const std::vector<Eigen::Vector2d> &mobs,
                             const Panel &panel);
 
-    MaximumLikelihoodTarget(const Simple6MosaicityParameterisation &model,
-                            const OrientationParameterisation &Uparam,
-                            const CellParameterisation& Bparam,
+    MaximumLikelihoodTarget(SSXCrystalModel &model,
                             const Eigen::Vector3d &s0,
                             const std::vector<Eigen::Vector3d> &sp_list,
                             const std::vector<Eigen::Vector3d> &covariances,
@@ -49,9 +46,7 @@ class MaximumLikelihoodTarget {
     bool is_crystal_fixed(){return fix_crystal;}
 
   private:
-    const Simple6MosaicityParameterisation &model_;
-    const OrientationParameterisation& Uparam_;
-    const CellParameterisation& Bparam_;
+    SSXCrystalModel &model_;
 
     ReflectionList data_;
 

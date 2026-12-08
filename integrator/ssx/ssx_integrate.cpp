@@ -10,6 +10,7 @@
 #include "integrator/extent.hpp"
 #include "integrator/sigma_estimation.hpp"
 #include "max_likelihood_target.hpp"
+#include "model.hpp"
 #include "predictor/index_generators.hpp"
 #include "reflection_likelihood.hpp"
 
@@ -90,8 +91,11 @@ std::optional<Simple6MosaicityParameterisation> refine_mosaicity(
     // in the matrix
 
     // Note model must outlive max likelihood target due to reference.
-    Simple6MosaicityParameterisation model =
-      Simple6MosaicityParameterisation::from_sigma_d(overall_sigma_b);
+    gemmi::SpaceGroup space_group = *gemmi::find_spacegroup_by_name("P1");
+    Crystal crystal(A, space_group);
+    SSXCrystalModel model(crystal, overall_sigma_b);
+    /*Simple6MosaicityParameterisation model =
+      Simple6MosaicityParameterisation::from_sigma_d(overall_sigma_b);*/
     double s0_length = s0.norm();
     const std::size_t n1 = miller_indices_f.size();
     std::vector<Vector3d> sp_list;
@@ -104,7 +108,7 @@ std::optional<Simple6MosaicityParameterisation> refine_mosaicity(
     }
 
     MaximumLikelihoodTarget target(
-      model, A, s0, sp_list, covariances_f, intensities_f, miller_indices_f, mobs_f);
+      model, s0, sp_list, covariances_f, intensities_f, miller_indices_f, mobs_f);
     FisherScoringMaximumLikelihood scorer =
       FisherScoringMaximumLikelihood(model, target);
     try {
@@ -117,7 +121,7 @@ std::optional<Simple6MosaicityParameterisation> refine_mosaicity(
     // Now do cell refinement
     
 
-    return model;
+    return model.Mparam();
 }
 
 std::vector<Prediction> predict_ssx(const Simple6MosaicityParameterisation &model,
