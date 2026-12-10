@@ -94,6 +94,8 @@ ConditionalDistribution::ConditionalDistribution(double norm_s0,
                                                  const Matrix3d &S,
                                                  const MDerivativeMatrices &dS)
     : mu_(mu), S_(S), dS_(dS) {
+    dSbar_.resize(6);
+    dmbar_.resize(6);
     Matrix2d S11 = S.block<2, 2>(0, 0);
     Eigen::Vector2d S12 = S.block<2, 1>(0, 2);
     Eigen::RowVector2d S21 = S.block<1, 2>(2, 0);
