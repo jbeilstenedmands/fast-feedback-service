@@ -150,7 +150,7 @@ double MaximumLikelihoodTarget::mse() const {
 }
 
 ParameterVector MaximumLikelihoodTarget::first_derivatives() const {
-    ParameterVector dL = ParameterVector::Zero();
+    ParameterVector dL = ParameterVector::Zero(model_.n_params());
 
     for (const auto &r : data_) {
         dL += r.first_derivatives();
@@ -160,7 +160,7 @@ ParameterVector MaximumLikelihoodTarget::first_derivatives() const {
 }
 
 FisherMatrix MaximumLikelihoodTarget::fisher_information() const {
-    FisherMatrix I = FisherMatrix::Zero();
+    FisherMatrix I = FisherMatrix::Zero(model_.n_params(), model_.n_params());
 
     for (const auto &r : data_) {
         I += r.fisher_information();

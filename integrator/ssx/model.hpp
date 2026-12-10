@@ -19,7 +19,7 @@ class SSXCrystalModel {
         }
         SSXCrystalModel(Crystal& crystal, Simple6MosaicityParameterisation M): U_model(crystal), B_model(crystal), M_model(M) {}
 
-        double n_params(){
+        std::size_t n_params(){
             return 6;
         }
 
