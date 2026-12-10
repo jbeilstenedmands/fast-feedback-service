@@ -1,7 +1,7 @@
 #pragma once
 
-#include "cell_parameterisation.cc"
-#include "orientation_parameterisation.cc"
+#include "refiner/cell_parameterisation.hpp"
+#include "refiner/orientation_parameterisation.hpp"
 #include "mosaicity_parameterisation.hpp"
 
 using ParameterVector = Eigen::VectorXd;
